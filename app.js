@@ -116,12 +116,30 @@ function rivals() {
   return `<p><button data-act="refresh">Actualizar</button></p>${list}`;
 }
 
+const table = (head, rows) => `<table><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.split('|').map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
+function format() {
+  return `<h1>Americano 2v2</h1>
+  <p>Clasificatorio para finales. Cada jugador descansa una vez y cada pareja posible juega un partido. Handicap de estrellas para equilibrar. Sin prórroga, directo a penaltis.</p>
+  ${table(['Partido', 'Descansa', 'Pareja A', 'Pareja B'], [
+    '1|Víctor|Bernat + David: 4,5★|Juan + José: 4★',
+    '2|David|Víctor + José: 4★|Bernat + Juan: 4★',
+    '3|José|David + Juan: 4★|Víctor + Bernat: 3,5★',
+    '4|Juan|José + Bernat: 5★|David + Víctor: 3,5★',
+    '5|Bernat|Juan + Víctor: 2★|José + David: 5★'])}
+  <p>Clasificación final por puntos (diferencia de goles si empate, al azar después).</p>
+  <h1>Finales 1v1</h1>
+  <p>Jugadores escogen equipo (o crean el suyo) en base a la tabla:</p>
+  ${table(['Nombre', 'Estrellas', 'Presupuesto'], ['Víctor|2,5★|950', 'Juan|3★|1000', 'David|4,5★|1200', 'Bernat|4,5★|1200', 'José|5★|1300'])}
+  <p><b>1ª ronda:</b> 1º (libre), 2º vs 5º, 3º vs 4º. Prórroga y penaltis.</p>
+  <p>Final triangular después. Ganador por victorias o por goles en caso de empate.</p>`;
+}
+
 function render() {
   if (!me) return;
   const t = current(), spent = total(squad(t));
   $('#budget').innerHTML = `<span>${esc(me.name)} · ${squad(t).length} fichajes</span><b>Quedan ${money(me.budget - spent)}</b>`;
   $('#filters').hidden = tab !== 'market';
-  $('#view').innerHTML = { market, team, rivals }[tab]();
+  $('#view').innerHTML = { market, team, rivals, format }[tab]();
   document.querySelectorAll('nav button').forEach(b => b.className = b.dataset.tab === tab ? 'on' : '');
 }
 
