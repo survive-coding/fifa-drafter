@@ -8,7 +8,7 @@ let draft = { ids: [], formation: CONFIG.formations[0] };
 
 function say(t) { $('#msg').textContent = t; setTimeout(() => $('#msg').textContent = '', 4000); }
 const lineOf = p => p.line ||= Object.keys(CONFIG.lines).find(k => CONFIG.lines[k].includes(p.position.toUpperCase())) || 'MED';
-const PAGE = 100, collator = new Intl.Collator('es'), sorted = {};
+const BENCH = 4, PAGE = 100, collator = new Intl.Collator('es'), sorted = {};
 let shown = PAGE, lastTeams = '', timer;
 
 function parseCsv(t) {
@@ -74,7 +74,8 @@ function market() {
   const q = $('#q').value.trim().toLowerCase(), line = $('#line').value, range = $('#range').value, asc = $('#dir').textContent === '↑';
   const [min, max] = range ? range.split('-').map(Number) : [-Infinity, Infinity];
   const left = me.budget - total(squad(current()));
-  const locked = !!mine(), full = current().ids.length >= 11 + CONFIG.benchSize;
+  const locked = !!mine(), { slots, xi, bench } = lineup(current());
+  const noRoom = p => bench.length >= BENCH && xi[lineOf(p)].length >= slots[lineOf(p)];
   const group = new Set(managers.filter(m => m.group === me.group).map(m => m.name));
   const owners = new Map(teams.filter(t => group.has(t.manager)).flatMap(t => t.ids.map(i => [i, t.manager])));
   const picked = new Set(current().ids);
@@ -85,7 +86,7 @@ function market() {
     const who = owners.get(p.id), has = picked.has(p.id);
     if (who && who !== me.name) return row(p, `<em>${esc(who)}</em>`, 'taken');
     if (locked) return row(p, has ? '✓' : '');
-    return row(p, has ? btn('del', p.id, '✓') : btn('add', p.id, '+', full || p.cost > left));
+    return row(p, has ? btn('del', p.id, '✓') : btn('add', p.id, '+', noRoom(p) || p.cost > left));
   }).join('') + `<p>${Math.min(shown, found.length)} de ${found.length} jugadores</p>`;
 }
 
@@ -100,8 +101,8 @@ function team() {
   return `<select id="formation" ${locked ? 'disabled' : ''}>${CONFIG.formations.map(f => `<option ${f === t.formation ? 'selected' : ''}>${f}</option>`).join('')}</select>
   <div class="pitch">${pitch}</div>
   <h2>Once inicial</h2>${Object.values(xi).reverse().flat().map(p => row(p, del(p))).join('')}
-  <h2>Banquillo ${bench.length}/${CONFIG.benchSize}</h2>${bench.map(p => row(p, locked ? '' : btn('up', p.id, '▲') + del(p))).join('')}
-  ${locked ? '<p>✅ Equipo confirmado</p>' : `<p><button class="ok" data-act="confirm" ${full && bench.length <= CONFIG.benchSize && !busy ? '' : 'disabled'}>Confirmar</button> ${full ? '' : 'Completa el once para confirmar.'}</p>`}`;
+  <h2>Banquillo ${bench.length}/${BENCH}</h2>${bench.map(p => row(p, locked ? '' : btn('up', p.id, '▲') + del(p))).join('')}
+  ${locked ? '<p>✅ Equipo confirmado</p>' : `<p><button class="ok" data-act="confirm" ${full && bench.length === BENCH && !busy ? '' : 'disabled'}>Confirmar</button> ${full && bench.length === BENCH ? '' : `Para confirmar: once completo y ${BENCH} suplentes exactos.`}</p>`}`;
 }
 
 function rivals() {
