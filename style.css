@@ -28,11 +28,22 @@ header{position:sticky;top:0;background:var(--night);padding:8px;border-bottom:2
 .pitch{display:flex;flex-direction:column;justify-content:space-around;gap:10px;min-height:440px;margin:8px 0;padding:12px 4px;border:2px solid #fff9;border-radius:8px;background:repeating-linear-gradient(#1f7a42 0 55px,#23864a 55px 110px)}
 .pitch div{display:flex;justify-content:space-evenly;gap:4px}
 .spot{flex:1;max-width:84px;min-width:0;text-align:center;font-size:12px;overflow:hidden}
-.spot i{display:block;width:34px;height:34px;line-height:32px;margin:auto;border-radius:50%;border:1px dashed #fff;font-style:normal}
-.spot.full i{background:var(--text);color:#07160e;border-style:solid}
+.spot i{font-size:11px;font-weight:700;color:#07160e;display:block;width:34px;height:34px;line-height:32px;margin:auto;border-radius:50%;border:1px dashed #fff;font-style:normal}
+.spot i{background:var(--lime);opacity:.55}
+.spot i.POR{background:#ffc53d}.spot i.DEF{background:#6cc4ff}.spot i.DEL{background:#ff8a80}
+.spot.full i{opacity:1;border:2px solid #fff}
 .spot span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 details{background:var(--card);border-radius:8px;margin-bottom:8px;padding:10px}
 summary{cursor:pointer}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;border:0;border-radius:0;font-size:22px;padding:12px}
 nav button.on{color:var(--lime);box-shadow:inset 0 3px var(--lime)}
+.gem{position:relative;z-index:0;width:40px;height:40px;display:grid;place-items:center;font-weight:700}
+.gem::before{content:"";position:absolute;inset:6px;z-index:-1;transform:rotate(45deg);border:2px solid var(--lime);border-radius:4px}
+.gold::before{background:#6e5200;border-color:#d4a61c}
+.silver::before{background:#48515c;border-color:#aab4bf}
+.bronze::before{background:#63350f;border-color:#b06c32}
+#loading{display:flex;justify-content:center;align-items:center;gap:10px}
+#loading i{width:22px;height:22px;border:3px solid var(--line);border-top-color:var(--lime);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#filters select{padding:8px 4px}

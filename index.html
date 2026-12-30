@@ -2,15 +2,16 @@
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Torneo FIFA</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Bebas+Neue&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Bebas+Neue&display=swap">
 <link rel="stylesheet" href="style.css"></head><body>
 <div id="msg"></div>
-<section id="login"><h1>⚽ Torneo FIFA</h1><select id="who"></select><button id="enter" class="ok">Saltar al campo</button></section>
+<section id="login"><h1>⚽ Torneo FIFA</h1><div id="loading"><i></i>Cargando managers…</div><select id="who" hidden></select><button id="enter" class="ok" hidden>Saltar al campo</button></section>
 <div id="main" hidden>
 <header><div id="budget"></div>
 <div id="filters"><input id="q" type="search" placeholder="Nombre o equipo">
 <select id="line" autocomplete="off"><option value="" selected>Todos</option><option>POR</option><option>DEF</option><option>MED</option><option>DEL</option></select>
-<select id="sort"><option value="cost">Coste</option><option value="name">Nombre</option><option value="team">Equipo</option></select></div></header>
+<select id="range" autocomplete="off"><option value="">Coste</option><option value="50-59">50-59</option><option value="60-69">60-69</option><option value="70-79">70-79</option><option value="80-999">80+</option></select>
+<button id="dir" aria-label="Orden por coste">↓</button></div></header>
 <div id="view"></div>
 <nav><button data-tab="market">Fichajes</button><button data-tab="team">Team</button><button data-tab="rivals">Rivals</button></nav>
 </div>

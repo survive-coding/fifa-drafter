@@ -1,7 +1,8 @@
 const $ = s => document.querySelector(s);
 const demo = !CONFIG.sheetsUrl;
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const money = n => `${Math.round(n*10)/10} ${CONFIG.currency}`;
+const money = n => String(Math.round(n * 10) / 10);
+const gem = n => `<span class="gem ${n > 85 ? 'gold' : n > 80 ? 'silver' : n > 75 ? 'bronze' : ''}">${money(n)}</span>`;
 let managers = [], players = [], byId = {}, teams = [], me = null, tab = 'market', busy = false;
 let draft = { ids: [], formation: CONFIG.formations[0] };
 
@@ -66,18 +67,20 @@ function lineup(t) {
   return { slots, xi, bench, full: Object.keys(slots).every(l => xi[l].length === slots[l]) };
 }
 
-const row = (p, extra = '', cls = '') => `<div class="row ${cls}"><b class="pos ${lineOf(p)}">${esc(p.position)}</b><span class="n">${esc(p.name)}<small>${esc(p.team)}</small></span><span>${money(p.cost)}</span>${extra}</div>`;
+const row = (p, extra = '', cls = '') => `<div class="row ${cls}"><b class="pos ${lineOf(p)}">${esc(p.position)}</b><span class="n">${esc(p.name)}<small>${esc(p.team)}</small></span>${gem(p.cost)}${extra}</div>`;
 const btn = (act, id, label, off) => `<button data-act="${act}" data-id="${id}" ${off ? 'disabled' : ''}>${label}</button>`;
 
 function market() {
-  const q = $('#q').value.trim().toLowerCase(), line = $('#line').value, sort = $('#sort').value;
+  const q = $('#q').value.trim().toLowerCase(), line = $('#line').value, range = $('#range').value, asc = $('#dir').textContent === '↑';
+  const [min, max] = range ? range.split('-').map(Number) : [-Infinity, Infinity];
   const left = me.budget - total(squad(current()));
   const locked = !!mine(), full = current().ids.length >= 11 + CONFIG.benchSize;
   const group = new Set(managers.filter(m => m.group === me.group).map(m => m.name));
   const owners = new Map(teams.filter(t => group.has(t.manager)).flatMap(t => t.ids.map(i => [i, t.manager])));
   const picked = new Set(current().ids);
-  sorted[sort] ||= [...players].sort((a, b) => sort === 'cost' ? b.cost - a.cost : collator.compare(a[sort], b[sort]));
-  const found = sorted[sort].filter(p => (!line || lineOf(p) === line) && (!q || p.search.includes(q)));
+  const key = asc ? 'asc' : 'desc';
+  sorted[key] ||= [...players].sort((a, b) => (asc ? a.cost - b.cost : b.cost - a.cost) || collator.compare(a.name, b.name));
+  const found = sorted[key].filter(p => (!line || lineOf(p) === line) && p.cost >= min && p.cost <= max && (!q || p.search.includes(q)));
   return found.slice(0, shown).map(p => {
     const who = owners.get(p.id), has = picked.has(p.id);
     if (who && who !== me.name) return row(p, `<em>${esc(who)}</em>`, 'taken');
@@ -90,8 +93,8 @@ function team() {
   const t = current(), locked = !!mine(), { slots, xi, bench, full } = lineup(t);
   const pitch = Object.keys(slots).map(l => '<div>' + Array.from({ length: slots[l] }, (_, i) => {
     const p = xi[l][i];
-    return p ? `<span class="spot full"><i>${esc(p.team)}</i><span>${esc(p.name)}</span></span>`
-             : `<span class="spot"><i>+</i><span>${l}</span></span>`;
+    return p ? `<span class="spot full"><i class="${l}">${esc(p.position)}</i><span>${esc(p.name)}</span></span>`
+             : `<span class="spot"><i class="${l}">+</i><span>${l}</span></span>`;
   }).join('') + '</div>').join('');
   const del = p => locked ? '' : btn('del', p.id, '✕');
   return `<select id="formation" ${locked ? 'disabled' : ''}>${CONFIG.formations.map(f => `<option ${f === t.formation ? 'selected' : ''}>${f}</option>`).join('')}</select>
@@ -159,6 +162,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   const { act, tab: to } = b.dataset, id = Number(b.dataset.id);
+  if (b.id === 'dir') { b.textContent = b.textContent === '↓' ? '↑' : '↓'; shown = PAGE; return render(); }
   if (b.id === 'enter') return enter($('#who').value);
   if (to) { tab = to; shown = PAGE; scrollTo(0, 0); render(); return refresh(); }
   if (act === 'refresh') return refresh();
@@ -185,7 +189,8 @@ addEventListener('scroll', () => {
     [managers, players] = await Promise.all([api('managers'), loadPlayers()]);
     players.forEach(p => { byId[p.id] = p; p.search = `${p.name} ${p.team}`.toLowerCase(); });
     $('#who').innerHTML = managers.map(m => `<option>${esc(m.name)}</option>`).join('');
+    $('#loading').hidden = true; $('#who').hidden = false; $('#enter').hidden = false;
     enter(sessionStorage.getItem('fifa-me'));
     setInterval(() => me && refresh(), 30000);
-  } catch { $('#msg').textContent = 'No se han podido cargar los datos'; }
+  } catch { $('#loading').hidden = true; $('#msg').textContent = 'No se han podido cargar los datos'; }
 })();
