@@ -1,5 +1,6 @@
 const CONFIG = {
-  sheetsUrl: 'https://script.google.com/macros/s/AKfycbxoEZJm5cxGJmwiyURXrpOOu1QbUSJT4mSaGtYbvvmUqa1SDiNvljJKtvECeVnwx3p9/exec',          // URL /exec de Apps Script. Vacío = modo demo
+  sheetsUrl: '',          // URL /exec de Apps Script. Vacío = modo demo
+  playersCsv: 'players.csv', // si no existe, se leen del Sheet
   currency: 'M€',
   benchSize: 7,
   formations: ['4-3-3','4-4-2','3-5-2','3-4-3','5-3-2','4-5-1'],

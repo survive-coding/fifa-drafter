@@ -6,7 +6,31 @@ let managers = [], players = [], byId = {}, teams = [], me = null, tab = 'market
 let draft = { ids: [], formation: CONFIG.formations[0] };
 
 function say(t) { $('#msg').textContent = t; setTimeout(() => $('#msg').textContent = '', 4000); }
-const lineOf = p => Object.keys(CONFIG.lines).find(k => CONFIG.lines[k].includes(p.position.toUpperCase())) || 'MED';
+const lineOf = p => p.line ||= Object.keys(CONFIG.lines).find(k => CONFIG.lines[k].includes(p.position.toUpperCase())) || 'MED';
+const PAGE = 100, collator = new Intl.Collator('es'), sorted = {};
+let shown = PAGE, lastTeams = '', timer;
+
+function parseCsv(t) {
+  const out = []; let r = [], cell = '', q = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q) { if (c !== '"') cell += c; else if (t[i + 1] === '"') { cell += c; i++; } else q = false; }
+    else if (c === '"') q = true;
+    else if (c === ',') { r.push(cell); cell = ''; }
+    else if (c === '\n') { r.push(cell); out.push(r); r = []; cell = ''; }
+    else if (c !== '\r') cell += c;
+  }
+  if (cell || r.length) { r.push(cell); out.push(r); }
+  return out;
+}
+async function loadPlayers() {
+  const res = await fetch(CONFIG.playersCsv, { cache: 'no-cache' }).catch(() => null);
+  if (!res || !res.ok) return api('players');
+  const [head, ...data] = parseCsv((await res.text()).replace(/^\uFEFF/, ''));
+  const col = Object.fromEntries(head.map((h, i) => [h.trim().toLowerCase(), i]));
+  const num = v => Number(String(v).replace(',', '.'));
+  return data.filter(r => r[col.id]).map(r => ({ id: num(r[col.id]), name: r[col.name], team: r[col.team], position: r[col.position].trim(), cost: num(r[col.cost]), rating: num(r[col.rating ?? col.cost]) }));
+}
 
 async function api(action, body) {
   if (demo) {
@@ -42,22 +66,24 @@ function lineup(t) {
   return { slots, xi, bench, full: Object.keys(slots).every(l => xi[l].length === slots[l]) };
 }
 
-const row = (p, extra = '', cls = '') => `<div class="row ${cls}"><b class="pos ${lineOf(p)}">${esc(p.position)}</b><span class="n">${esc(p.name)}</span><small>${esc(p.team)}</small><span>${money(p.cost)}</span>${extra}</div>`;
+const row = (p, extra = '', cls = '') => `<div class="row ${cls}"><b class="pos ${lineOf(p)}">${esc(p.position)}</b><span class="n">${esc(p.name)}<small>${esc(p.team)}</small></span><span>${money(p.cost)}</span>${extra}</div>`;
 const btn = (act, id, label, off) => `<button data-act="${act}" data-id="${id}" ${off ? 'disabled' : ''}>${label}</button>`;
 
 function market() {
-  const q = $('#q').value.toLowerCase(), line = $('#line').value, sort = $('#sort').value;
+  const q = $('#q').value.trim().toLowerCase(), line = $('#line').value, sort = $('#sort').value;
   const left = me.budget - total(squad(current()));
   const locked = !!mine(), full = current().ids.length >= 11 + CONFIG.benchSize;
-  return players
-    .filter(p => (!line || lineOf(p) === line) && `${p.name} ${p.team}`.toLowerCase().includes(q))
-    .sort((a, b) => sort === 'cost' ? b.cost - a.cost : a[sort].localeCompare(b[sort]))
-    .map(p => {
-      const who = owner(p.id), has = current().ids.includes(p.id);
-      if (who && who !== me.name) return row(p, `<em>${esc(who)}</em>`, 'taken');
-      if (locked) return row(p, has ? '✓' : '');
-      return row(p, has ? btn('del', p.id, '✓') : btn('add', p.id, '+', full || p.cost > left));
-    }).join('');
+  const group = new Set(managers.filter(m => m.group === me.group).map(m => m.name));
+  const owners = new Map(teams.filter(t => group.has(t.manager)).flatMap(t => t.ids.map(i => [i, t.manager])));
+  const picked = new Set(current().ids);
+  sorted[sort] ||= [...players].sort((a, b) => sort === 'cost' ? b.cost - a.cost : collator.compare(a[sort], b[sort]));
+  const found = sorted[sort].filter(p => (!line || lineOf(p) === line) && (!q || p.search.includes(q)));
+  return found.slice(0, shown).map(p => {
+    const who = owners.get(p.id), has = picked.has(p.id);
+    if (who && who !== me.name) return row(p, `<em>${esc(who)}</em>`, 'taken');
+    if (locked) return row(p, has ? '✓' : '');
+    return row(p, has ? btn('del', p.id, '✓') : btn('add', p.id, '+', full || p.cost > left));
+  }).join('') + `<p>${Math.min(shown, found.length)} de ${found.length} jugadores</p>`;
 }
 
 function team() {
@@ -99,7 +125,9 @@ const save = () => localStorage.setItem('fifa-draft-' + me.name, JSON.stringify(
 
 async function refresh() {
   try {
-    teams = await api('teams');
+    const next = await api('teams'), sig = JSON.stringify(next);
+    if (sig === lastTeams) return;
+    teams = next; lastTeams = sig;
     const lost = mine() ? [] : draft.ids.filter(owner);
     if (lost.length) { draft.ids = draft.ids.filter(i => !lost.includes(i)); save(); say('Te han quitado: ' + lost.map(i => byId[i]?.name).join(', ')); }
     render();
@@ -113,7 +141,7 @@ async function confirmTeam() {
     const r = await api('confirm', { action: 'confirm', name: me.name, ids: draft.ids, formation: draft.formation });
     if (r.error) say(r.error);
   } catch { say('No se pudo confirmar. Actualiza y comprueba.'); }
-  busy = false; refresh();
+  busy = false; render(); refresh();
 }
 
 function enter(name) {
@@ -122,6 +150,8 @@ function enter(name) {
   sessionStorage.setItem('fifa-me', name);
   draft = JSON.parse(localStorage.getItem('fifa-draft-' + name)) || draft;
   $('#login').hidden = true; $('#main').hidden = false;
+  $('#line').value = '';
+  render();
   refresh();
 }
 
@@ -130,7 +160,7 @@ document.addEventListener('click', e => {
   if (!b) return;
   const { act, tab: to } = b.dataset, id = Number(b.dataset.id);
   if (b.id === 'enter') return enter($('#who').value);
-  if (to) { tab = to; scrollTo(0, 0); render(); return refresh(); }
+  if (to) { tab = to; shown = PAGE; scrollTo(0, 0); render(); return refresh(); }
   if (act === 'refresh') return refresh();
   if (act === 'confirm') return confirmTeam();
   if (!act) return;
@@ -141,13 +171,19 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => {
   if (e.target.id === 'formation') { draft.formation = e.target.value; save(); }
-  if (e.target.id !== 'who') render();
+  if (e.target.id === 'who') return;
+  shown = PAGE; clearTimeout(timer);
+  timer = setTimeout(render, e.target.id === 'q' ? 250 : 0);
 });
+
+addEventListener('scroll', () => {
+  if (me && tab === 'market' && shown < players.length && innerHeight + scrollY > document.body.offsetHeight - 600) { shown += PAGE; render(); }
+}, { passive: true });
 
 (async () => {
   try {
-    [managers, players] = await Promise.all([api('managers'), api('players')]);
-    players.forEach(p => byId[p.id] = p);
+    [managers, players] = await Promise.all([api('managers'), loadPlayers()]);
+    players.forEach(p => { byId[p.id] = p; p.search = `${p.name} ${p.team}`.toLowerCase(); });
     $('#who').innerHTML = managers.map(m => `<option>${esc(m.name)}</option>`).join('');
     enter(sessionStorage.getItem('fifa-me'));
     setInterval(() => me && refresh(), 30000);

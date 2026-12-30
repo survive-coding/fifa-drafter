@@ -1,5 +1,7 @@
 :root{--night:#07160e;--card:#0f2a1c;--line:#ffffff24;--text:#f2f7f3;--lime:#c6f432;--red:#e5484d}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
+button{touch-action:manipulation;cursor:pointer}
 body{margin:0;background:var(--night);color:var(--text);font:16px Barlow,sans-serif;padding:env(safe-area-inset-top) 0 80px}
 h1,h2,nav button,#budget b{font-family:'Bebas Neue',sans-serif;letter-spacing:1px;font-weight:400}
 button,select,input{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
@@ -17,8 +19,9 @@ header{position:sticky;top:0;background:var(--night);padding:8px;border-bottom:2
 #view{max-width:640px;margin:auto;padding:8px}
 .row{display:flex;align-items:center;gap:8px;padding:4px 6px;border-bottom:1px solid var(--line);min-height:44px}
 .row .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.row small{opacity:.7;width:34px}
-.row button{padding:4px 11px}
+.row .n small{display:block;font-size:12px;opacity:.65;overflow:hidden;text-overflow:ellipsis}
+.row>span:not(.n){flex:none;white-space:nowrap}
+.row button{flex:none;min-width:48px;min-height:44px;font-size:20px}
 .row.taken{opacity:.45}
 .pos{font-size:12px;font-weight:600;width:36px;text-align:center;border-radius:4px;color:#07160e;background:var(--lime)}
 .POR{background:#ffc53d}.DEF{background:#6cc4ff}.DEL{background:#ff8a80}
