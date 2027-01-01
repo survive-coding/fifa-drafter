@@ -3,8 +3,9 @@ const demo = !CONFIG.sheetsUrl;
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const money = n => String(Math.round(n * 10) / 10);
 const gem = n => `<span class="gem ${n > 85 ? 'gold' : n > 80 ? 'silver' : n > 75 ? 'bronze' : ''}">${money(n)}</span>`;
+const FORMATIONS = ['4-3-3','4-4-2','3-5-2','3-4-3','5-3-2','4-5-1','5-4-1','5-2-3'];
 let managers = [], players = [], byId = {}, teams = [], me = null, tab = 'market', busy = false;
-let draft = { ids: [], formation: CONFIG.formations[0] };
+let draft = { ids: [], formation: FORMATIONS[0] };
 
 function say(t) { $('#msg').textContent = t; setTimeout(() => $('#msg').textContent = '', 4000); }
 const lineOf = p => p.line ||= Object.keys(CONFIG.lines).find(k => CONFIG.lines[k].includes(p.position.toUpperCase())) || 'MED';
@@ -24,13 +25,28 @@ function parseCsv(t) {
   if (cell || r.length) { r.push(cell); out.push(r); }
   return out;
 }
+// País (nombre en inglés) -> emoji de bandera
+const key = s => String(s).normalize('NFD').replace(/&/g, 'and').toLowerCase().replace(/[^a-z]/g, '');
+const emoji = code => String.fromCodePoint(...[...code].map(c => 127397 + c.charCodeAt(0)));
+const tagFlag = code => String.fromCodePoint(127988, ...[...code].map(c => 917504 + c.charCodeAt(0)), 917631);
+const flags = {};
+const regions = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
+const AZ = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+AZ.forEach(a => AZ.forEach(b => {
+  const code = a + b, name = regions.of(code);
+  if (name && Intl.getCanonicalLocales('und-' + code)[0] === 'und-' + code && !['EU', 'EZ', 'UN', 'ZZ', 'XA', 'XB'].includes(code)) flags[key(name)] = emoji(code);
+}));
+Object.entries({ KR: 'Korea Republic', KP: 'Korea DPR', CN: 'China PR', CI: 'Ivory Coast|Cote d Ivoire', US: 'USA', CZ: 'Czech Republic', TR: 'Turkey|Turkiye', NL: 'Holland', IE: 'Republic of Ireland', CD: 'DR Congo|Congo DR', CG: 'Congo', CV: 'Cape Verde|Cabo Verde|Cape Verde Islands', BA: 'Bosnia and Herzegovina', MK: 'North Macedonia', TW: 'Chinese Taipei', GM: 'Gambia', GB: 'Northern Ireland', MM: 'Myanmar', HK: 'Hong Kong', PS: 'Palestine', KN: 'Saint Kitts and Nevis', LC: 'Saint Lucia', VC: 'Saint Vincent and the Grenadines' })
+  .forEach(([code, names]) => names.split('|').forEach(n => flags[key(n)] = emoji(code)));
+Object.assign(flags, { england: tagFlag('gbeng'), scotland: tagFlag('gbsct'), wales: tagFlag('gbwls') });
+
 async function loadPlayers() {
   const res = await fetch(CONFIG.playersCsv, { cache: 'no-cache' }).catch(() => null);
   if (!res || !res.ok) return api('players');
   const [head, ...data] = parseCsv((await res.text()).replace(/^\uFEFF/, ''));
   const col = Object.fromEntries(head.map((h, i) => [h.trim().toLowerCase(), i]));
   const num = v => Number(String(v).replace(',', '.'));
-  return data.filter(r => r[col.id]).map(r => ({ id: num(r[col.id]), name: r[col.name], team: r[col.team], position: r[col.position].trim(), cost: num(r[col.cost]), rating: num(r[col.rating ?? col.cost]) }));
+  return data.filter(r => r[col.id]).map(r => ({ id: num(r[col.id]), name: r[col.name], team: r[col.team], flag: flags[key(r[col.country ?? col.pais ?? col['país']] || '')] || '', position: r[col.position].trim(), cost: num(r[col.cost]), rating: num(r[col.rating ?? col.cost]) }));
 }
 
 async function api(action, body) {
@@ -67,7 +83,7 @@ function lineup(t) {
   return { slots, xi, bench, full: Object.keys(slots).every(l => xi[l].length === slots[l]) };
 }
 
-const row = (p, extra = '', cls = '') => `<div class="row ${cls}"><b class="pos ${lineOf(p)}">${esc(p.position)}</b><span class="n">${esc(p.name)}<small>${esc(p.team)}</small></span>${gem(p.cost)}${extra}</div>`;
+const row = (p, extra = '', cls = '') => `<div class="row ${cls}"><b class="pos ${lineOf(p)}">${esc(p.position)}</b><span class="n"><span class="nm"><span>${esc(p.name)}</span>${tab === 'market' && p.flag ? `<i>${p.flag}</i>` : ''}</span><small>${esc(p.team)}</small></span>${gem(p.cost)}${extra}</div>`;
 const btn = (act, id, label, off) => `<button data-act="${act}" data-id="${id}" ${off ? 'disabled' : ''}>${label}</button>`;
 
 function market() {
@@ -98,7 +114,7 @@ function team() {
              : `<span class="spot"><i class="${l}">+</i><span>${l}</span></span>`;
   }).join('') + '</div>').join('');
   const del = p => locked ? '' : btn('del', p.id, '✕');
-  return `<select id="formation" ${locked ? 'disabled' : ''}>${CONFIG.formations.map(f => `<option ${f === t.formation ? 'selected' : ''}>${f}</option>`).join('')}</select>
+  return `<select id="formation" ${locked ? 'disabled' : ''}>${FORMATIONS.map(f => `<option ${f === t.formation ? 'selected' : ''}>${f}</option>`).join('')}</select>
   <div class="pitch">${pitch}</div>
   <h2>Once inicial</h2>${Object.values(xi).reverse().flat().map(p => row(p, del(p))).join('')}
   <h2>Banquillo ${bench.length}/${BENCH}</h2>${bench.map(p => row(p, locked ? '' : btn('up', p.id, '▲') + del(p))).join('')}

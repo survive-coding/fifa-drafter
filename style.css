@@ -50,3 +50,6 @@ nav button.on{color:var(--lime);box-shadow:inset 0 3px var(--lime)}
 table{width:100%;border-collapse:collapse;font-size:14px;background:var(--card)}
 th,td{border:1px solid var(--line);padding:6px 4px;text-align:center}
 th{color:var(--lime)}
+.nm{display:flex;gap:5px}
+.nm span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.nm i{font-style:normal}
